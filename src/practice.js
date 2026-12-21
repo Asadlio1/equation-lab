@@ -62,15 +62,17 @@ $('pForm').addEventListener('submit', ev => {
   $('pFeedback').innerHTML = ok ? '<span class="good">Correct.</span>' : '<span class="err">Incorrect.</span> Retry, or open the explanation.';
   $('pAns').disabled = true; $('pCheck').disabled = true; $('pRetry').hidden = ok; $('pExplain').hidden = ok; $('pSolution').innerHTML = '';
   if (ok) explain();
-  $('pScore').textContent = `First-try score: ${P.right} of ${P.total}`;
+  showScore();
 });
+const showScore = () => { $('pScore').textContent = `First-try score, all topics and levels: ${P.right} of ${P.total}`; };
+$('pReset').onclick = () => { P.right = 0; P.total = 0; showScore(); };
 $('pRetry').onclick = () => { retry(); $('pAns').focus(); };
 $('pExplain').onclick = explain;
 $('pHint').onclick = () => $('pHintText').textContent = P.q.hint;
 $('pNew').onclick = newQuestion; $('pTopic').onchange = newQuestion; $('pLevel').onchange = newQuestion;
 
 /* start */
-newQuestion(); simSelect('taxi'); setEquation(DEFAULTS.linear); L.shown = 1;
+showScore(); newQuestion(); simSelect('taxi'); setEquation(DEFAULTS.linear); L.shown = 1;
 new MutationObserver(() => { graph.draw(); if (S.end) simFrame(); }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { graph.draw(); if (S.end) simFrame(); });
 document.fonts?.ready.then(() => graph.draw());

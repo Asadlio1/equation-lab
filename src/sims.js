@@ -9,7 +9,7 @@ const SIMS = {
     coefs:p => [['m',p[1]||0,-10,30,1,'Filling rate (L per minute)'],['c',p[0]||0,0,100,5,'Initial water (L)']], from:v => [v.c,v.m],
     check:p => p.length <= 2 && (p[0]||0) >= 0 ? '' : 'Use y = mx + c with a starting amount c of zero or more.', end:p => (p[1]||0) < 0 && p[0] ? Math.min(12, -p[0]/p[1]) : 12},
   ball: {name:'Ball trajectory', def:[0,20,-5], deg:2, axis:['Time (s)','Height (m)'], xlab:'Time x (seconds)',
-    story:'x is time in seconds and y is height in metres: y = −5x² + vx + h. The −5 approximates half of gravity (about 9.8 m/s²) with air resistance ignored. v is the launch speed and h the launch height.',
+    story:'x is time in seconds and y is height in metres: y = −5x² + vx + h. The −5x² term is the effect of gravity: half of 9.8 m/s² is 4.9, rounded here to 5. Air resistance is ignored. v is the launch speed and h the launch height.',
     coefs:p => [['a',p[2]||0,-10,-1,0.5,'Gravity term'],['v',p[1]||0,0,40,1,'Launch speed (m/s)'],['h',p[0]||0,0,30,1,'Launch height (m)']], from:v => [v.h,v.v,v.a],
     check:p => p.length === 3 && p[2] < 0 && (p[0]||0) >= 0 && M.quad(p[2],p[1]||0,p[0]||0).roots.some(r => r > 0) ? '' : 'A thrown ball needs a < 0, a launch height of zero or more, and must spend some time in the air.',
     end:p => Math.max(...M.quad(p[2],p[1]||0,p[0]||0).roots)},
@@ -98,6 +98,8 @@ function scene(x, y) {
 function simFrame() {
   const p = S.p[S.key], s = SIMS[S.key], x = S.t*S.end, y = M.evalP(p,x), color = s.deg === 2 ? '--quad' : '--lin';
   $('scrub').value = Math.round(S.t*1000);
+  const unit = {taxi:'km', tank:'min', ball:'s', profit:'hundred units'}[S.key];
+  $('progress').textContent = `Progress: ${Math.round(S.t*100)}% (${M.dec(x,2)} of ${M.dec(S.end,2)} ${unit})`;
   $('readout').innerHTML = `<div><span>${s.axis[0]}</span><b>${M.dec(x,2)}</b></div><div><span>${s.axis[1]}</span><b>${M.dec(y,2)}</b></div><div><span>Corresponding graph point</span><b>(${M.dec(x,2)}, ${M.dec(y,2)})</b></div>`;
   const points = [{x,y,big:true,color:'--pt',label:`(${M.dec(x,2)}, ${M.dec(y,2)})`}];
   if (s.deg === 2) { const q = M.quad(p[2],p[1]||0,p[0]||0); if (q.h >= 0) points.push({x:q.h,y:q.k,color,label:S.key === 'ball' ? 'Vertex' : 'Max profit'}); q.roots.filter(r => S.key === 'ball' ? r > 0 : r >= 0).forEach(r => points.push({x:r,y:0,color:'--ink',label:S.key === 'ball' ? 'Landing' : 'Break-even'})); }
@@ -109,7 +111,7 @@ function tick(now) {
   if (!S.playing) return;
   const dt = Math.min(0.05, (now - S.last)/1000); S.last = now;
   const secs = S.key === 'ball' ? Math.max(2, Math.min(8, S.end)) : 7;
-  S.t = Math.min(1, S.t + dt/secs);
+  S.t = Math.min(1, S.t + dt*(+$('speed').value)/secs);
   if (S.t >= 1) { S.playing = false; $('play').textContent = 'Play again'; }
   simFrame(); if (S.playing) requestAnimationFrame(tick);
 }

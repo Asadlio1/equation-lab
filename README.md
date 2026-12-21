@@ -9,6 +9,6 @@ Source is in `src/`. After changing it, rebuild `index.html`:
 
     python3 build.py
 
-Maths checks (prints sample solutions, ends with the failure count):
+Maths checks (stops with an error if any check fails):
 
     node test/math.test.js

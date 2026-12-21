@@ -12,7 +12,7 @@ class Graph {
   fit(x0, x1, y0, y1) {
     const v = this.v; v.cx = (x0+x1)/2; v.cy = (y0+y1)/2; v.hx = (x1-x0)/2; v.hy = (y1-y0)/2;
     const W = this.c.clientWidth || 600, H = this.c.clientHeight || 400, ratio = (v.hy/H) / (v.hx/W);
-    v.equal = ratio > 0.4 && ratio < 2.5; this.draw();
+    v.equal = ratio > 0.4 && ratio < 2.5; this.base = v.hx; this.draw();
   }
   scales() { let sx = this.W/(2*this.v.hx), sy = this.H/(2*this.v.hy); if (this.v.equal) sx = sy = Math.min(sx, sy); return [sx, sy]; }
   P(x, y) {
@@ -97,6 +97,7 @@ class Graph {
       }
     });
     if (this.hover) { const h = this.hover, q = this.P(h.x,h.y); g.beginPath(); g.arc(q[0],q[1],6,0,7); g.strokeStyle = css('--ink'); g.lineWidth = 2; g.stroke(); this.text(`(${M.dec(h.x,2)}, ${M.dec(h.y,2)})`, h.x, h.y, css('--ink'), 0, -18); }
+    this.onView?.();
   }
   zoom(k) { const v = this.v; if ((k < 1 && v.hx < 0.05) || (k > 1 && v.hx > 1e5)) return; v.hx *= k; v.hy *= k; this.draw(); }
   pan(dx, dy) { this.v.cx -= dx/this.sx; this.v.cy += dy/this.sy; this.draw(); }

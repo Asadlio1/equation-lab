@@ -10,9 +10,10 @@
 <style>
 /* layout: top tabs; lab = controls | graph | explanation, stacking on narrow screens */
 :root{--bg:#eef2f6;--panel:#fff;--plane:#fbfcfe;--ink:#14213d;--mute:#56627a;--line:#d3dbe6;--grid:#dde4ee;--axis:#33415c;--lin:#1463d8;--quad:#b4236f;--pt:#c46a00;--good:#137a4b;--bad:#c02b35;--soft:#f3f6fa;
+--p1:#0f8a7a;--p2:#7a4fd0;--p3:#8a6d00;--p4:#5d6b85;
 --disp:'Space Grotesk',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1320;--panel:#151d2e;--plane:#111a2b;--ink:#e7edf8;--mute:#9daac2;--line:#2a3650;--grid:#222e47;--axis:#a9b7d0;--lin:#62a5ff;--quad:#ff77b7;--pt:#ffb347;--good:#4fd394;--bad:#ff7b83;--soft:#1b2538;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0d1320;--panel:#151d2e;--plane:#111a2b;--ink:#e7edf8;--mute:#9daac2;--line:#2a3650;--grid:#222e47;--axis:#a9b7d0;--lin:#62a5ff;--quad:#ff77b7;--pt:#ffb347;--good:#4fd394;--bad:#ff7b83;--soft:#1b2538;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1320;--panel:#151d2e;--plane:#111a2b;--ink:#e7edf8;--mute:#9daac2;--line:#2a3650;--grid:#222e47;--axis:#a9b7d0;--lin:#62a5ff;--quad:#ff77b7;--pt:#ffb347;--good:#4fd394;--bad:#ff7b83;--soft:#1b2538;--p1:#3fd0bd;--p2:#b79bff;--p3:#e3c04a;--p4:#a8b4cc;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1320;--panel:#151d2e;--plane:#111a2b;--ink:#e7edf8;--mute:#9daac2;--line:#2a3650;--grid:#222e47;--axis:#a9b7d0;--lin:#62a5ff;--quad:#ff77b7;--pt:#ffb347;--good:#4fd394;--bad:#ff7b83;--soft:#1b2538;--p1:#3fd0bd;--p2:#b79bff;--p3:#e3c04a;--p4:#a8b4cc;color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 24px}
 h1,h2,h3{font-family:var(--disp);margin:0;text-wrap:balance}
@@ -60,6 +61,13 @@ ul{padding-left:18px;margin:6px 0}
 .readout b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .readout span{font-size:12px;color:var(--mute);font-family:var(--body)}
 .practice{max-width:640px;margin:0 auto}
+.note{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:4px;align-items:flex-start;overflow-wrap:anywhere}
+.note:empty{display:none}.note b{color:var(--ink)}.note button{padding:2px 8px}
+.toolbar button[aria-pressed="true"]::before{content:"✓ "}
+.status{font-weight:600}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;font:12px var(--mono)}
+.legend li{display:flex;gap:6px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.swatch{width:22px;flex:none}
 .good{color:var(--good);font-weight:600}
 </style>
 <header>
@@ -76,26 +84,31 @@ ul{padding-left:18px;margin:6px 0}
       <div id="eqError" class="err" role="alert"></div>
       <label class="small" for="xInput"><span class="term">Input</span> x-values, separated by commas</label>
       <input id="xInput" class="wide" value="0, 1, 2, 3">
+      <div id="xNote" class="note" aria-live="polite"></div>
       <div class="row"><button class="primary">Calculate</button><button type="button" id="reset">Reset</button></div>
     </form>
     <h3><span class="term">Coefficient</span> and <span class="term">Constant</span> controls</h3>
+    <div id="sliderNote" class="note"></div>
     <div id="coefs" class="stack"></div>
     <h3>Try a case</h3>
     <div id="chips" class="chips"></div>
     <h3>Compare graphs</h3>
     <div class="row"><button id="pin">Pin this graph</button><button id="unpin">Clear pins</button></div>
+    <div id="pinStatus" class="small" role="status"></div>
     <div id="parBox" class="row"><button id="par" aria-pressed="false"><span>Parallel line</span></button><label class="small" for="parK">shift by</label><input id="parK" type="number" value="4" step="1" style="width:72px"></div>
     <div id="parNote" class="small"></div>
   </section>
 
   <section class="panel stack graphPanel" aria-label="Interactive graph">
-    <div class="row">
+    <div class="row toolbar">
       <button id="tilt3d" aria-pressed="true">3D view</button><button id="flat">Flat 2D</button>
       <button id="rot" aria-pressed="false" title="When on, dragging rotates. Otherwise dragging pans.">Drag rotates</button>
       <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit graph</button>
       <button id="labels" aria-pressed="true">Coordinate labels</button>
     </div>
     <canvas id="graph" tabindex="0" aria-label="Cartesian coordinate graph. Arrow keys pan, plus and minus zoom."></canvas>
+    <div id="viewStatus" class="small status" role="status"></div>
+    <ul id="legend" class="legend" aria-label="Graph legend" hidden></ul>
     <div class="small"><span class="term">Cartesian Coordinate System</span> · Drag to pan, scroll or pinch to zoom, Shift-drag to rotate. Point at the curve to read a <span class="term">Coordinate Point</span>. <span id="scaleNote"></span></div>
   </section>
 
@@ -122,7 +135,9 @@ ul{padding-left:18px;margin:6px 0}
     <form id="simForm" class="stack"><label class="small" for="simEq">Scenario equation</label><input id="simEq" class="wide"><div id="simErr" class="err" role="alert"></div><button>Apply equation</button></form>
     <div id="simCoefs" class="stack"></div>
     <div class="row"><button id="play" class="primary">Play</button><button id="simReset">Reset</button><button id="toLab">Open in Lab</button></div>
+    <div class="row"><label class="small" for="speed">Animation speed</label><select id="speed"><option value="0.5">0.5× slow</option><option value="1" selected>1× normal</option><option value="2">2× fast</option></select></div>
     <label class="small" for="scrub" id="scrubLabel"></label><input id="scrub" type="range" min="0" max="1000" value="0">
+    <div id="progress" class="small"></div>
   </section>
   <section class="panel stack">
     <div class="eq" id="simCurrent"></div>
@@ -145,7 +160,7 @@ ul{padding-left:18px;margin:6px 0}
     <div id="pHintText" class="small"></div>
     <div id="pFeedback" role="status"></div>
     <div id="pSolution"></div>
-    <div class="small" id="pScore"></div>
+    <div class="row"><span class="small" id="pScore" role="status"></span><button type="button" id="pReset">Reset score</button></div>
   </section>
 </main>
 <div id="tip" role="tooltip" hidden></div>
@@ -306,7 +321,8 @@ function analyse(text) {
 }
 function quad(a, b, c) {
   let D = b*b - 4*a*c;
-  if (Math.abs(D) <= 1e-10 * Math.max(b*b, Math.abs(4*a*c))) D = 0;
+  const whole = [a, b, c, b*b, 4*a*c].every(Number.isSafeInteger);
+  if (!whole && Math.abs(D) <= 1e-10 * Math.max(b*b, Math.abs(4*a*c))) D = 0;
   let roots = [];
   if (D === 0) roots = [clean(-b / (2*a))];
   else if (D > 0) { const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(D)) / 2; roots = [clean(q/a), clean(c/q)].sort((x, y) => x - y); }
@@ -314,8 +330,78 @@ function quad(a, b, c) {
   return {D: clean(D), roots, h, k};
 }
 
-/* ---------- step-by-step ---------- */
+/* ---------- exact values ---------- */
 const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+const minus = n => String(n).replace('-', '−');
+function surd(n) { let k = 1; for (let i = Math.floor(Math.sqrt(n)); i > 1; i--) if (n % (i*i) === 0) { k = i; break; } return [k, n / (k*k)]; }
+/* whole-number fraction p/q in lowest terms */
+function ratio(p, q) {
+  const g = gcd(p, q) || 1; p /= g; q /= g; if (q < 0) { p = -p; q = -q; }
+  const f = frac(p / q); return f ? fmt(p / q) : `${minus(p)}/${q}`;
+}
+/* exact square root of a non-negative fraction, e.g. √8 → 2√2 */
+function sqrtText(K) {
+  const f = frac(K, 100000);
+  if (!f || f[0] * f[1] > 1e12) return `√${paren(K)}`;
+  const [n, d] = f, [k, m] = surd(n * d);
+  if (m <= 1) return fmt(Math.sqrt(K));
+  const g = gcd(k, d) || 1;
+  return `${k/g > 1 ? k/g : ''}√${m}${d/g > 1 ? '/' + d/g : ''}`;
+}
+/* roots of ax² + bx + c in ascending order, each with its exact form (when it can be found) */
+function exactRoots(a, b, c) {
+  const roots = quad(a, b, c).roots;
+  let exact = [], radical = false;
+  const fs = [a, b, c].map(v => frac(v, 100000));
+  if (roots.length && fs.every(Boolean)) {
+    const L = fs.reduce((m, f) => m * f[1] / gcd(m, f[1]), 1);
+    let [A, B, C] = fs.map(f => f[0] * (L / f[1]));
+    const g = gcd(gcd(A, B), C) * (A < 0 ? -1 : 1);
+    A /= g; B /= g; C /= g;
+    const D = B*B - 4*A*C;
+    if (Number.isSafeInteger(B*B) && Number.isSafeInteger(4*A*C) && D >= 0 && D <= 1e12) {
+      const [k, m] = D ? surd(D) : [0, 1];
+      if (m === 1) exact = D ? [ratio(-B - k, 2*A), ratio(-B + k, 2*A)] : [ratio(-B, 2*A)];
+      else {
+        radical = true;
+        const h = gcd(gcd(B, k), 2*A), p = -B / h, r = k / h, d = 2*A / h, t = (r > 1 ? r : '') + '√' + m;
+        exact = ['−', '+'].map(sg => {
+          const core = p ? `${minus(p)} ${sg} ${t}` : (sg === '−' ? '−' : '') + t;
+          return d > 1 ? (p ? `(${core})/${d}` : `${core}/${d}`) : core;
+        });
+      }
+    }
+  }
+  return roots.map((x, i) => rootInfo(x, exact[i], radical));
+}
+function rootInfo(x, exact, radical = false) {
+  exact = exact ?? (frac(x) ? fmt(x) : null);
+  const rounded = radical || approx(x);
+  return {x, exact, radical, rounded, text: exact === null ? `≈ ${dec(x)}` : rounded && (radical || exact.includes('/')) ? `${exact} ≈ ${dec(x)}` : exact};
+}
+/* one line when every root is simple, otherwise separate exact and approximate lines */
+function rootLines(list) {
+  const needs = r => r.exact !== null && (r.radical || r.exact.includes('/'));
+  if (!list.some(needs)) return [list.map(r => `x ${r.exact === null ? '≈ ' + dec(r.x) : '= ' + r.exact}`).join('   or   ')];
+  return ['Exact:  ' + list.map(r => `x = ${r.exact}`).join('   or   '), 'Approximate:  ' + list.map(r => `x ≈ ${dec(r.x)}`).join('   or   ')];
+}
+/* table working: substitute, multiply out, add */
+function working(p, x) {
+  const [c = 0, b = 0, a = 0] = p;
+  const terms = [[a, `(${fmt(x)})²`, x*x], [b, `(${fmt(x)})`, x], [c, '', 1]].filter(t => t[0]);
+  if (!terms.length) return ['y = 0'];
+  const join = list => list.map(([neg, body], i) => (i ? (neg ? ' − ' : ' + ') : (neg ? '−' : '')) + body).join('');
+  const y = clean(evalP(p, x)), values = terms.map(([k, , v]) => clean(k * v));
+  const sign = n => frac(n) ? '=' : '≈';
+  const lines = [
+    'y = ' + join(terms.map(([k, body]) => [k < 0, body ? fmt(Math.abs(k)) + body : fmt(Math.abs(k))])),
+    `y ${values.every(v => frac(v)) ? '=' : '≈'} ` + join(values.map(v => [v < 0, fmt(Math.abs(v))])),
+    `y ${sign(y)} ${fmt(y)}`
+  ];
+  return lines.filter((l, i) => l !== lines[i-1]);
+}
+
+/* ---------- step-by-step ---------- */
 const step = (title, why, math) => ({title, why, math: [].concat(math)});
 function expansions(n, out = []) {
   if (!n) return out;
@@ -330,7 +416,7 @@ function opening(e) {
   const s = [step('Original ' + (e.isFunction ? 'function' : 'equation'),
     e.degree === 0 ? (e.isFunction ? 'A constant linear function: the output never changes, so the slope is zero.' : 'After simplifying, x cancels out. Watch what statement is left.') : `This is a ${e.degree === 2 ? 'quadratic' : 'linear'} ${e.isFunction ? 'function' : 'equation'}: the highest exponent of x (after simplifying) is ${e.degree}.`, orig)];
   if (e.isFunction) {
-    s.push(step('Set y = 0', 'The x-intercepts (roots) are the inputs that give an output of zero.', `${show(e.R)} = 0`));
+    s.push(step('Set y = 0', 'The roots are the inputs that give an output of zero. Real roots are the x-intercepts of the graph.', `${show(e.R)} = 0`));
     const ex = expansions(e.R);
     if (ex.length) s.push(step('Expand the brackets', 'Multiply out so that like terms can be combined.', ex));
     if (show(e.R) !== polyText(e.pr)) s.push(step('Collect like terms', 'Adding terms with the same power of x gives a simpler, equal expression.', `${polyText(e.pr)} = 0`));
@@ -344,25 +430,26 @@ function opening(e) {
 }
 function verify(e, roots) {
   const lines = [];
-  roots.forEach(x => {
-    const L = e.isFunction ? 0 : evalP(e.pl, x), R = evalP(e.pr, x), ap = approx(x);
-    const sub = t => t.replace(/(\d)x/g, `$1(${fmt(x)})`).replace(/x/g, `(${ap ? '≈' + dec(x) : fmt(x)})`);
+  roots.forEach(r => {
+    const x = r.x, L = e.isFunction ? 0 : evalP(e.pl, x), R = evalP(e.pr, x), ap = r.rounded;
+    const value = r.exact ?? '≈' + dec(x);
+    const sub = t => t.replace(/(\d)x/g, `$1(${value})`).replace(/x/g, `(${value})`);
     const lt = e.isFunction ? '0' : show(e.L), rt = show(e.R);
-    lines.push(`x = ${ap ? '≈ ' + dec(x) : fmt(x)}:  ${e.isFunction ? sub(rt) + ' = 0' : sub(lt) + ' = ' + sub(rt)}`);
-    lines.push(e.isFunction ? `output ${ap?'≈':'='} ${dec(R,4)}  ✓` : `left ${ap?'≈':'='} ${dec(L)},  right ${ap?'≈':'='} ${dec(R)}  ✓`);
+    lines.push(`x = ${value}:  ${e.isFunction ? sub(rt) + ' = 0' : sub(lt) + ' = ' + sub(rt)}`);
+    lines.push(e.isFunction ? `output ${ap?'≈':'='} ${dec(R)}  ✓` : `left ${ap?'≈':'='} ${dec(L)},  right ${ap?'≈':'='} ${dec(R)}  ✓`);
   });
-  return step('Verify by substitution', 'Put each answer back into the original. Both sides must match.', lines);
+  return step('Verify by substitution', 'Put each answer back into the original. The two sides should agree (decimal checks may differ very slightly because of rounding).', lines);
 }
 function solveLinear(e) {
   const s = opening(e);
   let [b1 = 0, a1 = 0] = e.isFunction ? e.pr : e.pl, [b2 = 0, a2 = 0] = e.isFunction ? [0] : e.pr;
   const eq = () => `${polyText([b1, a1])} = ${polyText([b2, a2])}`;
-  const signed = (n, v = '') => (n < 0 ? 'Add ' : 'Subtract ') + polyText(v ? [0, Math.abs(n)] : [Math.abs(n)]);
+  const signed = (n, v = '') => (n < 0 ? 'Add ' : 'Subtract ') + polyText(v ? [0, Math.abs(n)] : [Math.abs(n)]) + (n < 0 ? ' to' : ' from') + ' both sides';
   if (a2) {
     const t = polyText([0, Math.abs(a2)]), o = a2 < 0 ? '+' : '−';
     const before = `${polyText([b1,a1])} ${o} ${t} = ${polyText([b2,a2])} ${o} ${t}`;
     a1 = clean(a1 - a2); const k = a2; a2 = 0;
-    s.push(step(signed(k, 'x') + ' on both sides', 'This gathers the variable terms on one side. Doing the same to both sides keeps the balance.', [before, eq()]));
+    s.push(step(signed(k, 'x'), 'This gathers the variable terms on one side. Doing the same to both sides keeps the balance.', [before, eq()]));
   }
   if (!a1) {
     const same = Math.abs(b1 - b2) < EPS;
@@ -373,7 +460,7 @@ function solveLinear(e) {
     const t = fmt(Math.abs(b1)), o = b1 < 0 ? '+' : '−';
     const before = `${polyText([b1,a1])} ${o} ${t} = ${fmt(b2)} ${o} ${t}`;
     const k = b1; b2 = clean(b2 - b1); b1 = 0;
-    s.push(step(signed(k) + ' on both sides', 'This undoes the constant beside the variable term and leaves the x term alone.', [before, eq()]));
+    s.push(step(signed(k), 'This undoes the constant beside the variable term and leaves the x term alone.', [before, eq()]));
   }
   const x = clean(b2 / a1);
   if (a1 !== 1) {
@@ -381,12 +468,12 @@ function solveLinear(e) {
     if (f && Math.abs(f[0]) === 1) s.push(step(`Multiply both sides by ${fmt(1/a1)}`, 'x is being divided, so multiplying undoes the division.', [`(${polyText([0,a1])}) × ${paren(clean(1/a1))} = ${fmt(b2)} × ${paren(clean(1/a1))}`, `x = ${fmt(x)}`]));
     else s.push(step(`Divide both sides by ${fmt(a1)}`, 'x is multiplied by its coefficient, so dividing by it leaves x by itself.', [`${polyText([0,a1])} / ${paren(a1)} = ${fmt(b2)} / ${paren(a1)}`, `x = ${fmt(x)}`]));
   } else if (s[s.length-1].math.at(-1) !== `x = ${fmt(x)}`) s.push(step('Read the solution', 'x is now by itself.', `x = ${fmt(x)}`));
-  s.push(verify(e, [x]));
-  return {steps: s, roots: [x]};
+  const info = rootInfo(x);
+  if (info.exact !== null && info.exact.includes('/')) s.push(step('Exact and approximate value', 'The fraction is the exact answer. The decimal is rounded.', rootLines([info])));
+  s.push(verify(e, [info]));
+  return {steps: s, roots: [x], exact: [info]};
 }
-function surd(n) { let k = 1; for (let i = Math.floor(Math.sqrt(n)); i > 1; i--) if (n % (i*i) === 0) { k = i; break; } return [k, n / (k*k)]; }
 const isSq = n => n >= 0 && Math.abs(Math.sqrt(n) - Math.round(Math.sqrt(n))) < 1e-9;
-const rootsText = r => r.map(x => `x = ${approx(x) ? '≈ ' + dec(x) : fmt(x)}`).join('   or   ');
 
 function standardise(e) {
   const s = opening(e);
@@ -402,7 +489,7 @@ function standardise(e) {
     const k = (ints[0] < 0 ? -1 : 1) * L / g;
     if (k !== 1 && L <= 1e6) {
       [a,b,c] = ints.map(v => clean(v / g * (ints[0] < 0 ? -1 : 1)));
-      s.push(step(`Multiply both sides by ${fmt(k)}`, 'This makes the coefficients small whole numbers with a positive x². Zero times any number is still zero, so the solutions do not change.', std()));
+      s.push(step(`Multiply both sides by ${fmt(k)}`, 'This makes the coefficients whole numbers with a positive x² term. Multiplying both sides by the same non-zero number does not change the solutions.', std()));
     }
   }
   return {s, a, b, c};
@@ -410,16 +497,18 @@ function standardise(e) {
 function solveQuadratic(e, method) {
   const {s, a, b, c} = standardise(e);
   const q = quad(a, b, c);
-  const done = () => { if (q.roots.length) s.push(verify(e, q.roots)); return {steps: s, roots: q.roots}; };
-  const none = why => { s.push(step('No real roots', why, 'The parabola does not cross the x-axis.')); return {steps: s, roots: []}; };
+  const X = exactRoots(a, b, c);
+  const result = extra => ({steps: s, roots: q.roots, exact: X, ...extra});
+  const done = () => { if (q.roots.length) s.push(verify(e, X)); return result(); };
+  const none = why => { s.push(step('No real roots', why, 'The graph does not meet the X-axis, so there are no real solutions.')); return result(); };
   const ints = [a,b,c].every(Number.isInteger);
 
   if (method === 'factor') {
     if (q.D < 0) return none(`D = b² − 4ac = ${fmt(q.D)} is negative, so there are no real factors.`);
-    if (!ints || !isSq(q.D)) { s.push(step('Factoring does not work neatly here', `D = ${fmt(q.D)} is not a perfect square, so there are no whole-number factors. Use the quadratic formula or completing the square.`, `D = ${fmt(q.D)}`)); return {steps: s, roots: q.roots, stuck: true}; }
+    if (!ints || !isSq(q.D)) { s.push(step('Factoring does not work neatly here', ints ? `D = ${fmt(q.D)} is not a perfect square, so the roots are irrational and the expression does not factor using whole numbers. Use the quadratic formula or completing the square.` : 'These coefficients cannot be written as small whole numbers, so use the quadratic formula.', `D = ${fmt(q.D)}`)); return result({stuck: true}); }
     if (!c) {
       s.push(step('Take out the common factor x', 'Every term contains x.', `x(${polyText([b,a])}) = 0`));
-      s.push(step('Use the zero product property', 'If a product is 0, at least one factor is 0.', [`x = 0   or   ${polyText([b,a])} = 0`, rootsText(q.roots)]));
+      s.push(step('Use the zero product property', 'If a product is 0, at least one factor is 0.', [`x = 0   or   ${polyText([b,a])} = 0`, ...rootLines(X)]));
       return done();
     }
     const r = Math.round(Math.sqrt(q.D)), p = (b + r) / 2, w = (b - r) / 2;
@@ -431,7 +520,7 @@ function solveQuadratic(e, method) {
     s.push(step('Factor each pair', 'Both pairs must leave the same bracket.', `${polyText([0,g1])}(${polyText(in1)}) ${t(g2,'')}(${polyText(in1)}) = 0`));
     const f2 = [g2, g1];
     s.push(step('Factorization', 'Take out the shared bracket.', `(${polyText(in1)})(${polyText(f2)}) = 0`));
-    s.push(step('Use the zero product property', 'If a product is 0, at least one factor is 0.', [`${polyText(in1)} = 0   or   ${polyText(f2)} = 0`, rootsText(q.roots)]));
+    s.push(step('Use the zero product property', 'If a product is 0, at least one factor is 0.', [`${polyText(in1)} = 0   or   ${polyText(f2)} = 0`, ...rootLines(X)]));
     return done();
   }
   if (method === 'sqrt') {
@@ -440,50 +529,48 @@ function solveQuadratic(e, method) {
       s.length = 1;
       const [m0 = 0, m1] = poly(e.L.l), k = e.pr[0];
       if (k < 0) return none('A square is never negative for real numbers.');
-      const rt = Math.sqrt(k), t = approx(rt) ? `√${fmt(k)}` : fmt(rt);
-      s.push(step('Take the square root of both sides', 'A positive number has a positive and a negative square root.', `${polyText([m0,m1])} = ±${t}`));
-      const xs = [...new Set([clean((-rt-m0)/m1), clean((rt-m0)/m1)])].sort((x,y)=>x-y);
-      s.push(step('Solve both linear equations', 'Treat the + and − cases separately.', rootsText(xs)));
+      s.push(step('Take the square root of both sides', k ? 'A positive number has a positive and a negative square root.' : 'Zero has only one square root.', `${polyText([m0,m1])} = ${k ? '±' + sqrtText(k) : '0'}`));
+      s.push(step(k ? 'Solve both linear equations' : 'Solve the linear equation', k ? 'Treat the + and − cases separately.' : 'There is one repeated root.', rootLines(X)));
     } else {
-      if (b) { s.push(step('The direct square root method does not apply', 'It needs an equation with no x term, or a squared bracket such as (x − 3)² = 16. Choose “Completing the square” to create that form.', `b = ${fmt(b)} ≠ 0`)); return {steps: s, roots: q.roots, stuck: true}; }
+      if (b) { s.push(step('The direct square root method does not apply', 'It needs an equation with no x term, or a squared bracket such as (x − 3)² = 16. Choose “Completing the square” to create that form.', `b = ${fmt(b)} ≠ 0`)); return result({stuck: true}); }
       const k = clean(-c / a);
-      if (c) s.push(step((c < 0 ? 'Add ' : 'Subtract ') + fmt(Math.abs(c)) + ' on both sides', 'Isolate the x² term.', `${polyText([0,0,a])} = ${fmt(-c)}`));
+      if (c) s.push(step((c < 0 ? 'Add ' : 'Subtract ') + fmt(Math.abs(c)) + (c < 0 ? ' to' : ' from') + ' both sides', 'Isolate the x² term.', `${polyText([0,0,a])} = ${fmt(-c)}`));
       if (a !== 1) s.push(step(`Divide both sides by ${fmt(a)}`, 'Leave x² by itself.', `x² = ${fmt(k)}`));
       if (k < 0) return none('x² cannot be negative for a real number x.');
-      s.push(step('Take the square root of both sides', 'Include both signs, because (−n)² = n².', [`x = ±√${paren(k)}`, rootsText(q.roots)]));
+      s.push(step('Take the square root of both sides', 'Include both signs, because (−n)² = n².', [k ? `x = ±${sqrtText(k)}` : 'x = 0', ...rootLines(X)]));
     }
     return done();
   }
   if (method === 'square') {
     const B = clean(b/a), C = clean(c/a), half = clean(B/2), add2 = clean(half*half), K = clean(add2 - C);
     if (a !== 1) s.push(step(`Divide every term by ${fmt(a)}`, 'Completing the square is simplest when the coefficient of x² is 1.', `${polyText([C,B,1])} = 0`));
-    if (C) s.push(step('Move the constant to the right', 'This makes room for the new term.', `${polyText([0,B,1])} = ${fmt(-C)}`));
-    if (B) s.push(step(`Add (b/2)² = ${fmt(add2)} to both sides`, `Half of ${fmt(B)} is ${fmt(half)}. Its square completes a perfect square.`, `${polyText([0,B,1])} + ${fmt(add2)} = ${fmt(-C)} + ${fmt(add2)}`));
+    if (C) s.push(step('Move the constant to the right', 'This leaves only the x² and x terms on the left.', `${polyText([0,B,1])} = ${fmt(-C)}`));
+    if (B) s.push(step(`Add ${fmt(add2)} to both sides`, `Take half of the coefficient of x (half of ${fmt(B)} is ${fmt(half)}) and square it. Adding this makes the left side a perfect square.`, `${polyText([0,B,1])} + ${fmt(add2)} = ${fmt(-C)} + ${fmt(add2)}`));
     const br = B ? `(${polyText([half,1])})²` : 'x²';
     s.push(step('Write the left side as a square', 'x² + 2hx + h² equals (x + h)².', `${br} = ${fmt(K)}`));
     if (K < 0 && q.D !== 0) return none('The square would have to equal a negative number.');
-    const rt = Math.sqrt(Math.max(K,0)), t = approx(rt) || !frac(rt) ? `√${paren(K)}` : fmt(rt);
-    s.push(step('Take the square root of both sides', 'Both the positive and negative roots work.', `${B ? polyText([half,1]) : 'x'} = ±${t}`));
-    s.push(step('Solve for x', B ? `${half < 0 ? 'Add' : 'Subtract'} ${fmt(Math.abs(half))} on both sides.` : 'x is already by itself.', [`x = ${B ? fmt(-half) + ' ± ' : '±'}${t}`, rootsText(q.roots)]));
+    const zero = q.D === 0, t = zero ? '0' : sqrtText(K);
+    s.push(step('Take the square root of both sides', zero ? 'Zero has only one square root, so the root is repeated.' : 'Include both the positive and the negative square root.', `${B ? polyText([half,1]) : 'x'} = ${zero ? '' : '±'}${t}`));
+    s.push(step('Solve for x', B ? `${half < 0 ? 'Add' : 'Subtract'} ${fmt(Math.abs(half))} ${half < 0 ? 'to' : 'from'} both sides.` : 'x is already by itself.', [...(zero ? [] : [`x = ${B ? fmt(-half) + ' ± ' : '±'}${t}`]), ...rootLines(X)]));
     return done();
   }
   s.push(step('Identify a, b and c', 'Compare with ax² + bx + c = 0.', `a = ${fmt(a)},  b = ${fmt(b)},  c = ${fmt(c)}`));
   s.push(step('Find the discriminant', 'D tells how many real roots exist before solving.', [`D = b² − 4ac = ${paren(b)}² − 4(${fmt(a)})(${fmt(c)})`, `D = ${fmt(q.D)}  →  ${q.D > 0 ? 'two distinct real roots' : q.D === 0 ? 'one repeated real root' : 'no real roots'}`]));
   if (q.D < 0) return none('√D is not a real number when D is negative.');
-  s.push(step('Substitute into the quadratic formula', 'The formula is completing the square done once for every quadratic.', [`x = (−b ± √D) / 2a`, `x = (${fmt(-b)} ± √${fmt(q.D)}) / ${fmt(2*a)}`]));
+  s.push(step('Substitute into the quadratic formula', 'The quadratic formula is derived by completing the square. It provides a general method for solving any quadratic equation.', [`x = (−b ± √D) / 2a`, `x = (${fmt(-b)} ± √${fmt(q.D)}) / ${fmt(2*a)}`]));
   const rt = Math.sqrt(q.D);
   let mid;
   if (frac(rt)) mid = `x = (${fmt(-b)} ± ${fmt(rt)}) / ${fmt(2*a)}`;
   else if (Number.isInteger(q.D)) { const [k, m] = surd(q.D); mid = `x = (${fmt(-b)} ± ${k > 1 ? k : ''}√${m}) / ${fmt(2*a)}`; }
   else mid = `√D ≈ ${dec(rt)}`;
-  s.push(step('Simplify', q.D ? 'Evaluate the + and − cases.' : '± 0 gives the same value twice, a repeated root.', [mid, rootsText(q.roots)]));
+  s.push(step('Simplify', q.D ? 'Simplify the square root, then take the + and − cases.' : 'Adding or subtracting 0 gives the same value, so the root is repeated.', [mid, ...rootLines(X)]));
   return done();
 }
 function solve(e, method = 'formula') {
   if (e.vertical) return {steps: [step('Vertical line', 'x is already by itself. Every point on this line has the same x-value, so its slope is undefined and it is not a function.', `x = ${fmt(e.k)}`)], roots: [e.k]};
   return e.degree === 2 ? solveQuadratic(e, method) : solveLinear(e);
 }
-return {parseExpr, poly, analyse, quad, solve, evalP, polyText, fmt, dec, frac, clean, paren, show, approx};
+return {parseExpr, poly, analyse, quad, solve, exactRoots, rootInfo, sqrtText, working, show, evalP, polyText, fmt, dec, frac, clean, paren, approx};
 })();
 if (typeof module !== 'undefined') module.exports = M;
 
@@ -501,7 +588,7 @@ class Graph {
   fit(x0, x1, y0, y1) {
     const v = this.v; v.cx = (x0+x1)/2; v.cy = (y0+y1)/2; v.hx = (x1-x0)/2; v.hy = (y1-y0)/2;
     const W = this.c.clientWidth || 600, H = this.c.clientHeight || 400, ratio = (v.hy/H) / (v.hx/W);
-    v.equal = ratio > 0.4 && ratio < 2.5; this.draw();
+    v.equal = ratio > 0.4 && ratio < 2.5; this.base = v.hx; this.draw();
   }
   scales() { let sx = this.W/(2*this.v.hx), sy = this.H/(2*this.v.hy); if (this.v.equal) sx = sy = Math.min(sx, sy); return [sx, sy]; }
   P(x, y) {
@@ -586,6 +673,7 @@ class Graph {
       }
     });
     if (this.hover) { const h = this.hover, q = this.P(h.x,h.y); g.beginPath(); g.arc(q[0],q[1],6,0,7); g.strokeStyle = css('--ink'); g.lineWidth = 2; g.stroke(); this.text(`(${M.dec(h.x,2)}, ${M.dec(h.y,2)})`, h.x, h.y, css('--ink'), 0, -18); }
+    this.onView?.();
   }
   zoom(k) { const v = this.v; if ((k < 1 && v.hx < 0.05) || (k > 1 && v.hx > 1e5)) return; v.hx *= k; v.hy *= k; this.draw(); }
   pan(dx, dy) { this.v.cx -= dx/this.sx; this.v.cy += dy/this.sy; this.draw(); }
@@ -642,7 +730,11 @@ function build(p) {
   return s || '0';
 }
 const DEFAULTS = {linear:'y = 2x + 3', quadratic:'y = x^2 - 4x + 3'};
-const L = {mode:'linear', e:null, xs:[0,1,2,3], shown:1, result:null, pins:[], par:false};
+const L = {mode:'linear', e:null, xs:[0,1,2,3], shown:1, result:null, pins:[], par:false, source:'', sourceE:null, edited:false};
+const PIN_STYLES = [['--p1',[9,4]],['--p2',[3,4]],['--p3',[12,4,3,4]],['--p4',[6,6]]];
+const eqLabel = e => e.isFunction ? 'y = ' + M.show(e.R) : M.show(e.L) + ' = ' + M.show(e.R);
+/* the form the sliders, table and graph work with */
+const simplified = e => e.vertical ? `x = ${M.fmt(e.k)}` : e.isFunction ? 'y = ' + M.polyText(e.p) : M.polyText(e.p) + ' = 0';
 const graph = new Graph($('graph'), true);
 
 function setEquation(text, {fit = true, keepInput = false} = {}) {
@@ -650,7 +742,8 @@ function setEquation(text, {fit = true, keepInput = false} = {}) {
   try { e = M.analyse(text); } catch (err) { $('eqError').textContent = err.message; return false; }
   $('eqError').textContent = ''; L.e = e;
   if (e.degree === 2) L.mode = 'quadratic'; else if (!keepInput || L.mode === 'linear') L.mode = 'linear';
-  if (!keepInput) $('eqInput').value = text;
+  if (!keepInput) { $('eqInput').value = text; L.source = text; L.sourceE = e; }
+  L.edited = keepInput;
   L.shown = 1;
   update(); if (!keepInput) coefControls(); if (fit) fitLab();
   return true;
@@ -671,7 +764,7 @@ function fitLab() {
 }
 function drawLab() {
   const e = L.e, color = e.degree === 2 ? '--quad' : '--lin', [c = 0, b = 0, a = 0] = e.p;
-  const curves = L.pins.map(p => ({...p, color:'--mute', width:2, dash:[7,5], main:false}));
+  const curves = L.pins.map(p => ({...p.curve, color:p.color, width:2, dash:p.dash, main:false}));
   const points = [], guides = [];
   if (e.vertical) { curves.push({vertical:e.k, color, main:true}); points.push({x:e.k,y:0,label:`X-intercept ${pt(e.k,0)}`}); L.xs.forEach(y => points.push({x:e.k,y})); }
   else {
@@ -679,27 +772,59 @@ function drawLab() {
     const par = +$('parK').value;
     if (L.par && !a && isFinite(par)) curves.push({f:x => f(x)+par, color:'--quad', dash:[10,6]});
     points.push({x:0, y:c, label:`${a ? 'Y-intercept' : 'Start / Y-int'} ${pt(0,c)}`, big:true});
-    if (a) { const q = M.quad(a,b,c); guides.push({x:q.h, color:'--mute', label:`Axis of symmetry x = ${M.fmt(q.h)}`}); points.unshift({x:q.h,y:q.k,label:`Vertex ${pt(q.h,q.k)}`,big:true}); q.roots.forEach(r => points.push({x:r,y:0,label:`Root ${pt(r,0)}`,big:true})); }
+    if (a) { const q = M.quad(a,b,c); guides.push({x:q.h, color:'--mute', label:`Axis of symmetry x = ${M.fmt(q.h)}`}); points.unshift({x:q.h,y:q.k,label:`Vertex ${pt(q.h,q.k)}`,big:true}); M.exactRoots(a,b,c).forEach(r => points.push({x:r.x,y:0,label:r.exact !== null && r.exact.length <= 6 ? `Root (${r.exact}, 0)` : `Root ≈ (${M.dec(r.x, 3)}, 0)`,big:true})); }
     else if (b) points.push({x:M.clean(-c/b), y:0, label:`X-int ${pt(M.clean(-c/b),0)}`, big:true});
     L.xs.forEach(x => points.push({x, y:M.clean(f(x))}));
   }
   graph.scene = {curves, points, guides, quadrants:true}; graph.draw();
+  drawLegend();
   requestAnimationFrame(() => $('scaleNote').textContent = graph.v.equal ? '' : 'The two axes use different scales so the whole graph fits.');
 }
-function calcString(x) {
-  const [c = 0, b = 0, a = 0] = L.e.p; let s = '';
-  [[a,'²'],[b,''],[c,null]].forEach(([k,sup]) => {
-    if (!k) return;
-    const m = sup === null ? M.fmt(Math.abs(k)) : (Math.abs(k) === 1 ? '' : M.fmt(Math.abs(k))) + `(${M.fmt(x)})${sup}`;
-    s += s ? (k < 0 ? ' − ' : ' + ') + m : (k < 0 ? '−' : '') + m;
-  });
-  return s || '0';
+function drawLegend() {
+  const key = (color, label, style = 'solid') => `<li><span class="swatch" style="border-top:3px ${style} var(${color})"></span>${label}</li>`;
+  const items = [];
+  const par = L.par && L.e.degree < 2 && !L.e.vertical;
+  if (L.pins.length || par) items.push(key(L.e.degree === 2 ? '--quad' : '--lin', 'Current: ' + eqLabel(L.e)));
+  L.pins.forEach((p, i) => items.push(key(p.color, `Pinned ${i+1}: ${p.label}`, 'dashed')));
+  if (par) items.push(key('--quad', 'Parallel: y = ' + M.polyText([(L.e.p[0]||0) + +$('parK').value, L.e.p[1]||0]), 'dashed'));
+  $('legend').innerHTML = items.join(''); $('legend').hidden = !items.length;
+  const pinned = L.pins.some(p => p.label === eqLabel(L.e));
+  $('pin').textContent = pinned ? '✓ This graph is pinned' : 'Pin this graph'; $('pin').disabled = pinned;
+  $('unpin').disabled = !L.pins.length;
+  $('pinStatus').textContent = L.pins.length ? `${L.pins.length} of 4 pinned.${L.pins.length === 4 ? ' Pinning another replaces the oldest.' : ''}` : 'Nothing pinned yet.';
+}
+function viewStatus() {
+  const flat = !graph.v.yaw && !graph.v.pitch;
+  $('flat').setAttribute('aria-pressed', flat); $('tilt3d').setAttribute('aria-pressed', !flat);
+  const zoom = graph.base ? Math.round(graph.base / graph.v.hx * 100) : 100;
+  $('viewStatus').textContent = `${flat ? '2D (flat)' : '3D (tilted)'} view · Zoom ${zoom}% · Coordinate labels ${graph.labels ? 'on' : 'off'}${L.pins.length ? ` · ${L.pins.length} pinned` : ''}`;
+  $('labels').textContent = `Coordinate labels: ${graph.labels ? 'on' : 'off'}`;
+}
+/* what the sliders control, and how it relates to what was typed */
+function sliderNote() {
+  const e = L.e, now = simplified(e), typed = eqLabel(L.sourceE);
+  const rows = [];
+  if (L.edited) rows.push(`You entered <b>${typed}</b>.`, `The sliders have changed it. Now graphing <b>${eqLabel(e)}</b>.`, `<button type="button" id="restore">Restore my equation</button>`);
+  else if (!e.vertical && now !== typed) rows.push(`You entered <b>${typed}</b>.`, `Simplified: <b>${now}</b>.`, `The sliders adjust the simplified form. Moving one replaces your equation with the new simplified one.`);
+  else rows.push(`The sliders adjust <b>${now}</b>.`);
+  if (L.mode === 'quadratic' && e.degree < 2) rows.push(`With a = 0 there is no x² term, so this is not a quadratic. It is solved as a linear case.`);
+  $('sliderNote').innerHTML = rows.map(r => `<div>${r}</div>`).join('');
+  if ($('restore')) $('restore').onclick = () => setEquation(L.source);
+}
+const isDefaultX = () => L.xs.join() === '0,1,2,3';
+function xNote() {
+  const typed = $('xInput').value.replace(/\s/g, ''), applied = L.xs.map(x => M.fmt(x)).join(', ');
+  const pending = typed !== L.appliedX;
+  $('xNote').innerHTML = (isDefaultX() ? '' : `<div><b>Custom x-values active:</b> ${applied}. They stay when you change the equation.</div><button type="button" id="xDefault">Use 0, 1, 2, 3</button>`) + (pending ? '<div>Press Calculate to apply the values in the box.</div>' : '');
+  if ($('xDefault')) $('xDefault').onclick = () => { L.xs = [0,1,2,3]; $('xInput').value = '0, 1, 2, 3'; L.appliedX = '0,1,2,3'; update(); };
 }
 function tableHTML() {
   const e = L.e;
   if (e.vertical) return `<p>x is always ${M.fmt(e.k)}, so one input has many outputs. A vertical line is not a ${term('Function')}.</p><div class="scroll"><table><tr><th>x</th><th>y</th><th>Ordered pair</th></tr>${L.xs.map(y => `<tr><td>${M.fmt(e.k)}</td><td>${M.fmt(y)}</td><td>${pt(e.k,y)}</td></tr>`).join('')}</table></div><p class="small">Your x-values are used here as sample y-values.</p>`;
-  const note = e.isFunction ? '' : `<p class="small">For an equation the graph shows y = (left side) − (right side). Solutions are where y = 0.</p>`;
-  return note + `<div class="scroll"><table><tr><th>x (${term('Input')})</th><th>Calculation</th><th>y (${term('Output')})</th><th>${term('Ordered Pair')}</th></tr>${L.xs.map(x => `<tr><td>${M.fmt(x)}</td><td>${calcString(x)}</td><td>${M.fmt(f(x))}</td><td>${pt(x,f(x))}</td></tr>`).join('')}</table></div>`;
+  let note = e.isFunction ? '' : `<p class="small">For an equation the graph shows y = (left side) − (right side), simplified to y = ${M.polyText(e.p)}. Solutions are where y = 0.</p>`;
+  if (e.isFunction && M.show(e.R) !== M.polyText(e.p)) note = `<p class="small">The working uses the simplified form y = ${M.polyText(e.p)}.</p>`;
+  if (!isDefaultX()) note += `<p class="small"><b>Using your custom x-values.</b></p>`;
+  return note + `<div class="scroll"><table><tr><th>x (${term('Input')})</th><th>Calculation</th><th>y (${term('Output')})</th><th>${term('Ordered Pair')}</th></tr>${L.xs.map(x => `<tr><td>${M.fmt(x)}</td><td>${M.working(e.p, x).join('<br>')}</td><td>${M.fmt(f(x))}</td><td>${pt(x,f(x))}</td></tr>`).join('')}</table></div>`;
 }
 function propsHTML() {
   const e = L.e, [c = 0, b = 0, a = 0] = e.p;
@@ -708,10 +833,10 @@ function propsHTML() {
     rows = [['Slope','undefined (run = 0)'],['X-intercept',pt(e.k,0)],['Y-intercept', e.k ? 'none' : 'the whole Y-axis'],['Domain',`x = ${M.fmt(e.k)}`],['Range','all real numbers']];
     obs = ['Slope is rise ÷ run. Here the run is 0, and division by zero is undefined.'];
   } else if (a) {
-    const q = M.quad(a,b,c), up = a > 0, r = q.roots;
+    const q = M.quad(a,b,c), up = a > 0, r = M.exactRoots(a,b,c);
     rows = [['Coefficient',`a = ${M.fmt(a)}, b = ${M.fmt(b)}`],['Constant',`c = ${M.fmt(c)}`],['Exponent','highest is 2'],[up?'Opens Upward':'Opens Downward',`because a ${up?'> 0':'< 0'}`],
       ['Vertex',pt(q.h,q.k)],['Axis of Symmetry',`x = ${M.fmt(q.h)}`],[up?'Minimum':'Maximum',`y = ${M.fmt(q.k)} at x = ${M.fmt(q.h)}`],['Discriminant',`D = ${M.fmt(q.D)}`],
-      ['Roots', r.length ? r.map(x => `x = ${M.fmt(x)}`).join(', ') : 'no real roots'],['X-intercept', r.length ? r.map(x => pt(x,0)).join(', ') : 'none'],['Y-intercept',pt(0,c)],['Domain','all real numbers'],['Range',`y ${up?'≥':'≤'} ${M.fmt(q.k)}`]];
+      ['Roots', r.length ? r.map(x => `x = ${x.text}`).join('<br>') : 'no real roots'],['X-intercept', r.length ? r.map(x => x.radical ? `(${x.exact}, 0) ≈ (${M.dec(x.x)}, 0)` : pt(x.x,0)).join('<br>') : 'none'],['Y-intercept',pt(0,c)],['Domain','all real numbers'],['Range',`y ${up?'≥':'≤'} ${M.fmt(q.k)}`]];
     obs.push(r.length === 2 ? 'D > 0: two distinct real roots, so the parabola crosses the X-axis twice.' : r.length === 1 ? 'D = 0: one repeated real root. The vertex touches the X-axis.' : 'D < 0: no real roots. The parabola never reaches the X-axis.');
     obs.push(Math.abs(a) > 1 ? `|a| > 1: narrower than y = x².` : Math.abs(a) < 1 ? `|a| < 1: wider than y = x².` : `|a| = 1: same width as y = x².`);
     const inner = q.h ? `(x ${q.h>0?'−':'+'} ${M.fmt(Math.abs(q.h))})²` : 'x²';
@@ -741,7 +866,16 @@ function renderStepList() {
   $('stepCount').textContent = `Step ${n} of ${s.length}`;
   $('prev').disabled = n <= 1; $('next').disabled = n >= s.length;
   const done = n >= s.length, r = L.result;
-  $('answer').innerHTML = done && !r.stuck ? `<span class="good">${r.all ? 'All real numbers are solutions' : r.roots.length ? (L.e.vertical ? 'x = '+M.fmt(L.e.k) : 'Solutions: ' + r.roots.map(x => `x = ${M.approx(x)?'≈ ':''}${M.approx(x)?M.dec(x):M.fmt(x)}`).join(', ')) : 'No real solution'}</span>` : '';
+  let text = '';
+  if (r.all) text = 'All real numbers are solutions';
+  else if (!r.roots.length) text = 'No real solution';
+  else if (L.e.vertical) text = 'x = ' + M.fmt(L.e.k);
+  else {
+    const list = r.exact, both = list.some(v => v.exact !== null && (v.radical || v.exact.includes('/')));
+    const exact = list.map(v => v.exact === null ? `x ≈ ${M.dec(v.x)}` : `x = ${v.exact}`).join(', ') + (list.length === 1 && L.e.degree === 2 ? ' (repeated)' : '');
+    text = both ? `Exact: ${exact}<br>Approximate: ${list.map(v => `x ≈ ${M.dec(v.x)}`).join(', ')}` : 'Solutions: ' + exact;
+  }
+  $('answer').innerHTML = done && !r.stuck ? `<span class="good">${text}</span>` : '';
 }
 function update() {
   const e = L.e;
@@ -755,6 +889,7 @@ function update() {
   L.result = M.solve(e, $('method').value);
   renderStepList();
   $('tab-table').innerHTML = tableHTML(); $('tab-props').innerHTML = propsHTML();
+  sliderNote(); xNote();
   drawLab();
 }
 /* coefficient sliders shared by lab and simulations */
@@ -784,8 +919,9 @@ function readX() {
   if (!out.length || out.length > 20) throw new Error('Enter between 1 and 20 x-values.');
   return out;
 }
-$('eqForm').addEventListener('submit', ev => { ev.preventDefault(); let xs; try { xs = readX(); } catch (err) { $('eqError').textContent = err.message; return; } L.xs = xs; setEquation($('eqInput').value); });
-$('reset').onclick = () => { L.pins = []; L.par = false; L.xs = [0,1,2,3]; $('xInput').value = '0, 1, 2, 3'; $('parK').value = 4; $('method').value = 'formula'; graph.v.yaw = -0.22; graph.v.pitch = 0.42; $('tilt3d').setAttribute('aria-pressed','true'); $('flat').setAttribute('aria-pressed','false'); setEquation(DEFAULTS[L.mode]); };
+$('eqForm').addEventListener('submit', ev => { ev.preventDefault(); let xs; try { xs = readX(); } catch (err) { $('eqError').textContent = err.message; return; } L.xs = xs; L.appliedX = $('xInput').value.replace(/\s/g, ''); setEquation($('eqInput').value); });
+$('xInput').oninput = xNote;
+$('reset').onclick = () => { L.pins = []; L.par = false; L.xs = [0,1,2,3]; $('xInput').value = '0, 1, 2, 3'; L.appliedX = '0,1,2,3'; $('parK').value = 4; $('method').value = 'formula'; graph.v.yaw = -0.22; graph.v.pitch = 0.42; graph.labels = true; $('labels').setAttribute('aria-pressed','true'); setEquation(DEFAULTS[L.mode]); };
 $('mLin').onclick = () => { L.mode = 'linear'; setEquation(DEFAULTS.linear); };
 $('mQuad').onclick = () => { L.mode = 'quadratic'; setEquation(DEFAULTS.quadratic); };
 $('chips').onclick = e => { const q = e.target.dataset.q; if (q) setEquation(q); };
@@ -794,13 +930,19 @@ $('next').onclick = () => { L.shown++; renderStepList(); };
 $('prev').onclick = () => { L.shown = Math.min(L.shown, L.result.steps.length) - 1; renderStepList(); };
 $('all').onclick = () => { L.shown = 99; renderStepList(); };
 $('restart').onclick = () => { L.shown = 1; renderStepList(); };
-$('pin').onclick = () => { const p = [...L.e.p]; L.pins.push(L.e.vertical ? {vertical:L.e.k} : {f:x => M.evalP(p,x)}); if (L.pins.length > 4) L.pins.shift(); drawLab(); };
+$('pin').onclick = () => {
+  const p = [...L.e.p], used = L.pins.map(x => x.color), [color, dash] = PIN_STYLES.find(s => !used.includes(s[0])) || PIN_STYLES.find(s => s[0] === L.pins[0].color);
+  if (L.pins.length === 4) L.pins.shift();
+  L.pins.push({label:eqLabel(L.e), color, dash, curve:L.e.vertical ? {vertical:L.e.k} : {f:x => M.evalP(p,x)}}); drawLab();
+};
 $('unpin').onclick = () => { L.pins = []; drawLab(); };
 $('par').onclick = () => { L.par = !L.par; update(); };
 $('parK').oninput = () => update();
-const view = (yaw, pitch, id) => { graph.v.yaw = yaw; graph.v.pitch = pitch; ['tilt3d','flat'].forEach(k => $(k).setAttribute('aria-pressed', k === id)); graph.draw(); };
-$('tilt3d').onclick = () => view(-0.22, 0.42, 'tilt3d');
-$('flat').onclick = () => view(0, 0, 'flat');
+const view = (yaw, pitch) => { graph.v.yaw = yaw; graph.v.pitch = pitch; graph.draw(); };
+graph.onView = viewStatus;
+L.appliedX = '0,1,2,3';
+$('tilt3d').onclick = () => view(-0.22, 0.42);
+$('flat').onclick = () => view(0, 0);
 $('rot').onclick = () => { graph.rotate = !graph.rotate; $('rot').setAttribute('aria-pressed', graph.rotate); };
 $('zin').onclick = () => graph.zoom(0.8); $('zout').onclick = () => graph.zoom(1.25); $('fit').onclick = fitLab;
 $('labels').onclick = () => { graph.labels = !graph.labels; $('labels').setAttribute('aria-pressed', graph.labels); graph.draw(); };
@@ -826,7 +968,7 @@ const SIMS = {
     coefs:p => [['m',p[1]||0,-10,30,1,'Filling rate (L per minute)'],['c',p[0]||0,0,100,5,'Initial water (L)']], from:v => [v.c,v.m],
     check:p => p.length <= 2 && (p[0]||0) >= 0 ? '' : 'Use y = mx + c with a starting amount c of zero or more.', end:p => (p[1]||0) < 0 && p[0] ? Math.min(12, -p[0]/p[1]) : 12},
   ball: {name:'Ball trajectory', def:[0,20,-5], deg:2, axis:['Time (s)','Height (m)'], xlab:'Time x (seconds)',
-    story:'x is time in seconds and y is height in metres: y = −5x² + vx + h. The −5 approximates half of gravity (about 9.8 m/s²) with air resistance ignored. v is the launch speed and h the launch height.',
+    story:'x is time in seconds and y is height in metres: y = −5x² + vx + h. The −5x² term is the effect of gravity: half of 9.8 m/s² is 4.9, rounded here to 5. Air resistance is ignored. v is the launch speed and h the launch height.',
     coefs:p => [['a',p[2]||0,-10,-1,0.5,'Gravity term'],['v',p[1]||0,0,40,1,'Launch speed (m/s)'],['h',p[0]||0,0,30,1,'Launch height (m)']], from:v => [v.h,v.v,v.a],
     check:p => p.length === 3 && p[2] < 0 && (p[0]||0) >= 0 && M.quad(p[2],p[1]||0,p[0]||0).roots.some(r => r > 0) ? '' : 'A thrown ball needs a < 0, a launch height of zero or more, and must spend some time in the air.',
     end:p => Math.max(...M.quad(p[2],p[1]||0,p[0]||0).roots)},
@@ -915,6 +1057,8 @@ function scene(x, y) {
 function simFrame() {
   const p = S.p[S.key], s = SIMS[S.key], x = S.t*S.end, y = M.evalP(p,x), color = s.deg === 2 ? '--quad' : '--lin';
   $('scrub').value = Math.round(S.t*1000);
+  const unit = {taxi:'km', tank:'min', ball:'s', profit:'hundred units'}[S.key];
+  $('progress').textContent = `Progress: ${Math.round(S.t*100)}% (${M.dec(x,2)} of ${M.dec(S.end,2)} ${unit})`;
   $('readout').innerHTML = `<div><span>${s.axis[0]}</span><b>${M.dec(x,2)}</b></div><div><span>${s.axis[1]}</span><b>${M.dec(y,2)}</b></div><div><span>Corresponding graph point</span><b>(${M.dec(x,2)}, ${M.dec(y,2)})</b></div>`;
   const points = [{x,y,big:true,color:'--pt',label:`(${M.dec(x,2)}, ${M.dec(y,2)})`}];
   if (s.deg === 2) { const q = M.quad(p[2],p[1]||0,p[0]||0); if (q.h >= 0) points.push({x:q.h,y:q.k,color,label:S.key === 'ball' ? 'Vertex' : 'Max profit'}); q.roots.filter(r => S.key === 'ball' ? r > 0 : r >= 0).forEach(r => points.push({x:r,y:0,color:'--ink',label:S.key === 'ball' ? 'Landing' : 'Break-even'})); }
@@ -926,7 +1070,7 @@ function tick(now) {
   if (!S.playing) return;
   const dt = Math.min(0.05, (now - S.last)/1000); S.last = now;
   const secs = S.key === 'ball' ? Math.max(2, Math.min(8, S.end)) : 7;
-  S.t = Math.min(1, S.t + dt/secs);
+  S.t = Math.min(1, S.t + dt*(+$('speed').value)/secs);
   if (S.t >= 1) { S.playing = false; $('play').textContent = 'Play again'; }
   simFrame(); if (S.playing) requestAnimationFrame(tick);
 }
@@ -1018,15 +1162,17 @@ $('pForm').addEventListener('submit', ev => {
   $('pFeedback').innerHTML = ok ? '<span class="good">Correct.</span>' : '<span class="err">Incorrect.</span> Retry, or open the explanation.';
   $('pAns').disabled = true; $('pCheck').disabled = true; $('pRetry').hidden = ok; $('pExplain').hidden = ok; $('pSolution').innerHTML = '';
   if (ok) explain();
-  $('pScore').textContent = `First-try score: ${P.right} of ${P.total}`;
+  showScore();
 });
+const showScore = () => { $('pScore').textContent = `First-try score, all topics and levels: ${P.right} of ${P.total}`; };
+$('pReset').onclick = () => { P.right = 0; P.total = 0; showScore(); };
 $('pRetry').onclick = () => { retry(); $('pAns').focus(); };
 $('pExplain').onclick = explain;
 $('pHint').onclick = () => $('pHintText').textContent = P.q.hint;
 $('pNew').onclick = newQuestion; $('pTopic').onchange = newQuestion; $('pLevel').onchange = newQuestion;
 
 /* start */
-newQuestion(); simSelect('taxi'); setEquation(DEFAULTS.linear); L.shown = 1;
+showScore(); newQuestion(); simSelect('taxi'); setEquation(DEFAULTS.linear); L.shown = 1;
 new MutationObserver(() => { graph.draw(); if (S.end) simFrame(); }).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { graph.draw(); if (S.end) simFrame(); });
 document.fonts?.ready.then(() => graph.draw());

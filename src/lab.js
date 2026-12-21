@@ -23,7 +23,11 @@ function build(p) {
   return s || '0';
 }
 const DEFAULTS = {linear:'y = 2x + 3', quadratic:'y = x^2 - 4x + 3'};
-const L = {mode:'linear', e:null, xs:[0,1,2,3], shown:1, result:null, pins:[], par:false};
+const L = {mode:'linear', e:null, xs:[0,1,2,3], shown:1, result:null, pins:[], par:false, source:'', sourceE:null, edited:false};
+const PIN_STYLES = [['--p1',[9,4]],['--p2',[3,4]],['--p3',[12,4,3,4]],['--p4',[6,6]]];
+const eqLabel = e => e.isFunction ? 'y = ' + M.show(e.R) : M.show(e.L) + ' = ' + M.show(e.R);
+/* the form the sliders, table and graph work with */
+const simplified = e => e.vertical ? `x = ${M.fmt(e.k)}` : e.isFunction ? 'y = ' + M.polyText(e.p) : M.polyText(e.p) + ' = 0';
 const graph = new Graph($('graph'), true);
 
 function setEquation(text, {fit = true, keepInput = false} = {}) {
@@ -31,7 +35,8 @@ function setEquation(text, {fit = true, keepInput = false} = {}) {
   try { e = M.analyse(text); } catch (err) { $('eqError').textContent = err.message; return false; }
   $('eqError').textContent = ''; L.e = e;
   if (e.degree === 2) L.mode = 'quadratic'; else if (!keepInput || L.mode === 'linear') L.mode = 'linear';
-  if (!keepInput) $('eqInput').value = text;
+  if (!keepInput) { $('eqInput').value = text; L.source = text; L.sourceE = e; }
+  L.edited = keepInput;
   L.shown = 1;
   update(); if (!keepInput) coefControls(); if (fit) fitLab();
   return true;
@@ -52,7 +57,7 @@ function fitLab() {
 }
 function drawLab() {
   const e = L.e, color = e.degree === 2 ? '--quad' : '--lin', [c = 0, b = 0, a = 0] = e.p;
-  const curves = L.pins.map(p => ({...p, color:'--mute', width:2, dash:[7,5], main:false}));
+  const curves = L.pins.map(p => ({...p.curve, color:p.color, width:2, dash:p.dash, main:false}));
   const points = [], guides = [];
   if (e.vertical) { curves.push({vertical:e.k, color, main:true}); points.push({x:e.k,y:0,label:`X-intercept ${pt(e.k,0)}`}); L.xs.forEach(y => points.push({x:e.k,y})); }
   else {
@@ -60,27 +65,59 @@ function drawLab() {
     const par = +$('parK').value;
     if (L.par && !a && isFinite(par)) curves.push({f:x => f(x)+par, color:'--quad', dash:[10,6]});
     points.push({x:0, y:c, label:`${a ? 'Y-intercept' : 'Start / Y-int'} ${pt(0,c)}`, big:true});
-    if (a) { const q = M.quad(a,b,c); guides.push({x:q.h, color:'--mute', label:`Axis of symmetry x = ${M.fmt(q.h)}`}); points.unshift({x:q.h,y:q.k,label:`Vertex ${pt(q.h,q.k)}`,big:true}); q.roots.forEach(r => points.push({x:r,y:0,label:`Root ${pt(r,0)}`,big:true})); }
+    if (a) { const q = M.quad(a,b,c); guides.push({x:q.h, color:'--mute', label:`Axis of symmetry x = ${M.fmt(q.h)}`}); points.unshift({x:q.h,y:q.k,label:`Vertex ${pt(q.h,q.k)}`,big:true}); M.exactRoots(a,b,c).forEach(r => points.push({x:r.x,y:0,label:r.exact !== null && r.exact.length <= 6 ? `Root (${r.exact}, 0)` : `Root ≈ (${M.dec(r.x, 3)}, 0)`,big:true})); }
     else if (b) points.push({x:M.clean(-c/b), y:0, label:`X-int ${pt(M.clean(-c/b),0)}`, big:true});
     L.xs.forEach(x => points.push({x, y:M.clean(f(x))}));
   }
   graph.scene = {curves, points, guides, quadrants:true}; graph.draw();
+  drawLegend();
   requestAnimationFrame(() => $('scaleNote').textContent = graph.v.equal ? '' : 'The two axes use different scales so the whole graph fits.');
 }
-function calcString(x) {
-  const [c = 0, b = 0, a = 0] = L.e.p; let s = '';
-  [[a,'²'],[b,''],[c,null]].forEach(([k,sup]) => {
-    if (!k) return;
-    const m = sup === null ? M.fmt(Math.abs(k)) : (Math.abs(k) === 1 ? '' : M.fmt(Math.abs(k))) + `(${M.fmt(x)})${sup}`;
-    s += s ? (k < 0 ? ' − ' : ' + ') + m : (k < 0 ? '−' : '') + m;
-  });
-  return s || '0';
+function drawLegend() {
+  const key = (color, label, style = 'solid') => `<li><span class="swatch" style="border-top:3px ${style} var(${color})"></span>${label}</li>`;
+  const items = [];
+  const par = L.par && L.e.degree < 2 && !L.e.vertical;
+  if (L.pins.length || par) items.push(key(L.e.degree === 2 ? '--quad' : '--lin', 'Current: ' + eqLabel(L.e)));
+  L.pins.forEach((p, i) => items.push(key(p.color, `Pinned ${i+1}: ${p.label}`, 'dashed')));
+  if (par) items.push(key('--quad', 'Parallel: y = ' + M.polyText([(L.e.p[0]||0) + +$('parK').value, L.e.p[1]||0]), 'dashed'));
+  $('legend').innerHTML = items.join(''); $('legend').hidden = !items.length;
+  const pinned = L.pins.some(p => p.label === eqLabel(L.e));
+  $('pin').textContent = pinned ? '✓ This graph is pinned' : 'Pin this graph'; $('pin').disabled = pinned;
+  $('unpin').disabled = !L.pins.length;
+  $('pinStatus').textContent = L.pins.length ? `${L.pins.length} of 4 pinned.${L.pins.length === 4 ? ' Pinning another replaces the oldest.' : ''}` : 'Nothing pinned yet.';
+}
+function viewStatus() {
+  const flat = !graph.v.yaw && !graph.v.pitch;
+  $('flat').setAttribute('aria-pressed', flat); $('tilt3d').setAttribute('aria-pressed', !flat);
+  const zoom = graph.base ? Math.round(graph.base / graph.v.hx * 100) : 100;
+  $('viewStatus').textContent = `${flat ? '2D (flat)' : '3D (tilted)'} view · Zoom ${zoom}% · Coordinate labels ${graph.labels ? 'on' : 'off'}${L.pins.length ? ` · ${L.pins.length} pinned` : ''}`;
+  $('labels').textContent = `Coordinate labels: ${graph.labels ? 'on' : 'off'}`;
+}
+/* what the sliders control, and how it relates to what was typed */
+function sliderNote() {
+  const e = L.e, now = simplified(e), typed = eqLabel(L.sourceE);
+  const rows = [];
+  if (L.edited) rows.push(`You entered <b>${typed}</b>.`, `The sliders have changed it. Now graphing <b>${eqLabel(e)}</b>.`, `<button type="button" id="restore">Restore my equation</button>`);
+  else if (!e.vertical && now !== typed) rows.push(`You entered <b>${typed}</b>.`, `Simplified: <b>${now}</b>.`, `The sliders adjust the simplified form. Moving one replaces your equation with the new simplified one.`);
+  else rows.push(`The sliders adjust <b>${now}</b>.`);
+  if (L.mode === 'quadratic' && e.degree < 2) rows.push(`With a = 0 there is no x² term, so this is not a quadratic. It is solved as a linear case.`);
+  $('sliderNote').innerHTML = rows.map(r => `<div>${r}</div>`).join('');
+  if ($('restore')) $('restore').onclick = () => setEquation(L.source);
+}
+const isDefaultX = () => L.xs.join() === '0,1,2,3';
+function xNote() {
+  const typed = $('xInput').value.replace(/\s/g, ''), applied = L.xs.map(x => M.fmt(x)).join(', ');
+  const pending = typed !== L.appliedX;
+  $('xNote').innerHTML = (isDefaultX() ? '' : `<div><b>Custom x-values active:</b> ${applied}. They stay when you change the equation.</div><button type="button" id="xDefault">Use 0, 1, 2, 3</button>`) + (pending ? '<div>Press Calculate to apply the values in the box.</div>' : '');
+  if ($('xDefault')) $('xDefault').onclick = () => { L.xs = [0,1,2,3]; $('xInput').value = '0, 1, 2, 3'; L.appliedX = '0,1,2,3'; update(); };
 }
 function tableHTML() {
   const e = L.e;
   if (e.vertical) return `<p>x is always ${M.fmt(e.k)}, so one input has many outputs. A vertical line is not a ${term('Function')}.</p><div class="scroll"><table><tr><th>x</th><th>y</th><th>Ordered pair</th></tr>${L.xs.map(y => `<tr><td>${M.fmt(e.k)}</td><td>${M.fmt(y)}</td><td>${pt(e.k,y)}</td></tr>`).join('')}</table></div><p class="small">Your x-values are used here as sample y-values.</p>`;
-  const note = e.isFunction ? '' : `<p class="small">For an equation the graph shows y = (left side) − (right side). Solutions are where y = 0.</p>`;
-  return note + `<div class="scroll"><table><tr><th>x (${term('Input')})</th><th>Calculation</th><th>y (${term('Output')})</th><th>${term('Ordered Pair')}</th></tr>${L.xs.map(x => `<tr><td>${M.fmt(x)}</td><td>${calcString(x)}</td><td>${M.fmt(f(x))}</td><td>${pt(x,f(x))}</td></tr>`).join('')}</table></div>`;
+  let note = e.isFunction ? '' : `<p class="small">For an equation the graph shows y = (left side) − (right side), simplified to y = ${M.polyText(e.p)}. Solutions are where y = 0.</p>`;
+  if (e.isFunction && M.show(e.R) !== M.polyText(e.p)) note = `<p class="small">The working uses the simplified form y = ${M.polyText(e.p)}.</p>`;
+  if (!isDefaultX()) note += `<p class="small"><b>Using your custom x-values.</b></p>`;
+  return note + `<div class="scroll"><table><tr><th>x (${term('Input')})</th><th>Calculation</th><th>y (${term('Output')})</th><th>${term('Ordered Pair')}</th></tr>${L.xs.map(x => `<tr><td>${M.fmt(x)}</td><td>${M.working(e.p, x).join('<br>')}</td><td>${M.fmt(f(x))}</td><td>${pt(x,f(x))}</td></tr>`).join('')}</table></div>`;
 }
 function propsHTML() {
   const e = L.e, [c = 0, b = 0, a = 0] = e.p;
@@ -89,10 +126,10 @@ function propsHTML() {
     rows = [['Slope','undefined (run = 0)'],['X-intercept',pt(e.k,0)],['Y-intercept', e.k ? 'none' : 'the whole Y-axis'],['Domain',`x = ${M.fmt(e.k)}`],['Range','all real numbers']];
     obs = ['Slope is rise ÷ run. Here the run is 0, and division by zero is undefined.'];
   } else if (a) {
-    const q = M.quad(a,b,c), up = a > 0, r = q.roots;
+    const q = M.quad(a,b,c), up = a > 0, r = M.exactRoots(a,b,c);
     rows = [['Coefficient',`a = ${M.fmt(a)}, b = ${M.fmt(b)}`],['Constant',`c = ${M.fmt(c)}`],['Exponent','highest is 2'],[up?'Opens Upward':'Opens Downward',`because a ${up?'> 0':'< 0'}`],
       ['Vertex',pt(q.h,q.k)],['Axis of Symmetry',`x = ${M.fmt(q.h)}`],[up?'Minimum':'Maximum',`y = ${M.fmt(q.k)} at x = ${M.fmt(q.h)}`],['Discriminant',`D = ${M.fmt(q.D)}`],
-      ['Roots', r.length ? r.map(x => `x = ${M.fmt(x)}`).join(', ') : 'no real roots'],['X-intercept', r.length ? r.map(x => pt(x,0)).join(', ') : 'none'],['Y-intercept',pt(0,c)],['Domain','all real numbers'],['Range',`y ${up?'≥':'≤'} ${M.fmt(q.k)}`]];
+      ['Roots', r.length ? r.map(x => `x = ${x.text}`).join('<br>') : 'no real roots'],['X-intercept', r.length ? r.map(x => x.radical ? `(${x.exact}, 0) ≈ (${M.dec(x.x)}, 0)` : pt(x.x,0)).join('<br>') : 'none'],['Y-intercept',pt(0,c)],['Domain','all real numbers'],['Range',`y ${up?'≥':'≤'} ${M.fmt(q.k)}`]];
     obs.push(r.length === 2 ? 'D > 0: two distinct real roots, so the parabola crosses the X-axis twice.' : r.length === 1 ? 'D = 0: one repeated real root. The vertex touches the X-axis.' : 'D < 0: no real roots. The parabola never reaches the X-axis.');
     obs.push(Math.abs(a) > 1 ? `|a| > 1: narrower than y = x².` : Math.abs(a) < 1 ? `|a| < 1: wider than y = x².` : `|a| = 1: same width as y = x².`);
     const inner = q.h ? `(x ${q.h>0?'−':'+'} ${M.fmt(Math.abs(q.h))})²` : 'x²';
@@ -122,7 +159,16 @@ function renderStepList() {
   $('stepCount').textContent = `Step ${n} of ${s.length}`;
   $('prev').disabled = n <= 1; $('next').disabled = n >= s.length;
   const done = n >= s.length, r = L.result;
-  $('answer').innerHTML = done && !r.stuck ? `<span class="good">${r.all ? 'All real numbers are solutions' : r.roots.length ? (L.e.vertical ? 'x = '+M.fmt(L.e.k) : 'Solutions: ' + r.roots.map(x => `x = ${M.approx(x)?'≈ ':''}${M.approx(x)?M.dec(x):M.fmt(x)}`).join(', ')) : 'No real solution'}</span>` : '';
+  let text = '';
+  if (r.all) text = 'All real numbers are solutions';
+  else if (!r.roots.length) text = 'No real solution';
+  else if (L.e.vertical) text = 'x = ' + M.fmt(L.e.k);
+  else {
+    const list = r.exact, both = list.some(v => v.exact !== null && (v.radical || v.exact.includes('/')));
+    const exact = list.map(v => v.exact === null ? `x ≈ ${M.dec(v.x)}` : `x = ${v.exact}`).join(', ') + (list.length === 1 && L.e.degree === 2 ? ' (repeated)' : '');
+    text = both ? `Exact: ${exact}<br>Approximate: ${list.map(v => `x ≈ ${M.dec(v.x)}`).join(', ')}` : 'Solutions: ' + exact;
+  }
+  $('answer').innerHTML = done && !r.stuck ? `<span class="good">${text}</span>` : '';
 }
 function update() {
   const e = L.e;
@@ -136,6 +182,7 @@ function update() {
   L.result = M.solve(e, $('method').value);
   renderStepList();
   $('tab-table').innerHTML = tableHTML(); $('tab-props').innerHTML = propsHTML();
+  sliderNote(); xNote();
   drawLab();
 }
 /* coefficient sliders shared by lab and simulations */
@@ -165,8 +212,9 @@ function readX() {
   if (!out.length || out.length > 20) throw new Error('Enter between 1 and 20 x-values.');
   return out;
 }
-$('eqForm').addEventListener('submit', ev => { ev.preventDefault(); let xs; try { xs = readX(); } catch (err) { $('eqError').textContent = err.message; return; } L.xs = xs; setEquation($('eqInput').value); });
-$('reset').onclick = () => { L.pins = []; L.par = false; L.xs = [0,1,2,3]; $('xInput').value = '0, 1, 2, 3'; $('parK').value = 4; $('method').value = 'formula'; graph.v.yaw = -0.22; graph.v.pitch = 0.42; $('tilt3d').setAttribute('aria-pressed','true'); $('flat').setAttribute('aria-pressed','false'); setEquation(DEFAULTS[L.mode]); };
+$('eqForm').addEventListener('submit', ev => { ev.preventDefault(); let xs; try { xs = readX(); } catch (err) { $('eqError').textContent = err.message; return; } L.xs = xs; L.appliedX = $('xInput').value.replace(/\s/g, ''); setEquation($('eqInput').value); });
+$('xInput').oninput = xNote;
+$('reset').onclick = () => { L.pins = []; L.par = false; L.xs = [0,1,2,3]; $('xInput').value = '0, 1, 2, 3'; L.appliedX = '0,1,2,3'; $('parK').value = 4; $('method').value = 'formula'; graph.v.yaw = -0.22; graph.v.pitch = 0.42; graph.labels = true; $('labels').setAttribute('aria-pressed','true'); setEquation(DEFAULTS[L.mode]); };
 $('mLin').onclick = () => { L.mode = 'linear'; setEquation(DEFAULTS.linear); };
 $('mQuad').onclick = () => { L.mode = 'quadratic'; setEquation(DEFAULTS.quadratic); };
 $('chips').onclick = e => { const q = e.target.dataset.q; if (q) setEquation(q); };
@@ -175,13 +223,19 @@ $('next').onclick = () => { L.shown++; renderStepList(); };
 $('prev').onclick = () => { L.shown = Math.min(L.shown, L.result.steps.length) - 1; renderStepList(); };
 $('all').onclick = () => { L.shown = 99; renderStepList(); };
 $('restart').onclick = () => { L.shown = 1; renderStepList(); };
-$('pin').onclick = () => { const p = [...L.e.p]; L.pins.push(L.e.vertical ? {vertical:L.e.k} : {f:x => M.evalP(p,x)}); if (L.pins.length > 4) L.pins.shift(); drawLab(); };
+$('pin').onclick = () => {
+  const p = [...L.e.p], used = L.pins.map(x => x.color), [color, dash] = PIN_STYLES.find(s => !used.includes(s[0])) || PIN_STYLES.find(s => s[0] === L.pins[0].color);
+  if (L.pins.length === 4) L.pins.shift();
+  L.pins.push({label:eqLabel(L.e), color, dash, curve:L.e.vertical ? {vertical:L.e.k} : {f:x => M.evalP(p,x)}}); drawLab();
+};
 $('unpin').onclick = () => { L.pins = []; drawLab(); };
 $('par').onclick = () => { L.par = !L.par; update(); };
 $('parK').oninput = () => update();
-const view = (yaw, pitch, id) => { graph.v.yaw = yaw; graph.v.pitch = pitch; ['tilt3d','flat'].forEach(k => $(k).setAttribute('aria-pressed', k === id)); graph.draw(); };
-$('tilt3d').onclick = () => view(-0.22, 0.42, 'tilt3d');
-$('flat').onclick = () => view(0, 0, 'flat');
+const view = (yaw, pitch) => { graph.v.yaw = yaw; graph.v.pitch = pitch; graph.draw(); };
+graph.onView = viewStatus;
+L.appliedX = '0,1,2,3';
+$('tilt3d').onclick = () => view(-0.22, 0.42);
+$('flat').onclick = () => view(0, 0);
 $('rot').onclick = () => { graph.rotate = !graph.rotate; $('rot').setAttribute('aria-pressed', graph.rotate); };
 $('zin').onclick = () => graph.zoom(0.8); $('zout').onclick = () => graph.zoom(1.25); $('fit').onclick = fitLab;
 $('labels').onclick = () => { graph.labels = !graph.labels; $('labels').setAttribute('aria-pressed', graph.labels); graph.draw(); };
