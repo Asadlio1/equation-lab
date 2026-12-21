@@ -1,0 +1,87 @@
+<header>
+  <h1>Linear &amp; quadratic lab</h1>
+  <nav aria-label="Sections"><button data-view="lab" aria-pressed="true">Lab &amp; solver</button><button data-view="sims" aria-pressed="false">Real-life simulations</button><button data-view="practice" aria-pressed="false">Practice</button></nav>
+</header>
+
+<main id="view-lab" class="lab">
+  <section class="panel stack" aria-label="Equation controls">
+    <div class="row"><button id="mLin" aria-pressed="true">Linear</button><button id="mQuad" aria-pressed="false">Quadratic</button></div>
+    <form id="eqForm" class="stack">
+      <label class="small" for="eqInput"><span class="term">Equation</span> or <span class="term">Function</span></label>
+      <input id="eqInput" autocomplete="off" spellcheck="false">
+      <div id="eqError" class="err" role="alert"></div>
+      <label class="small" for="xInput"><span class="term">Input</span> x-values, separated by commas</label>
+      <input id="xInput" class="wide" value="0, 1, 2, 3">
+      <div class="row"><button class="primary">Calculate</button><button type="button" id="reset">Reset</button></div>
+    </form>
+    <h3><span class="term">Coefficient</span> and <span class="term">Constant</span> controls</h3>
+    <div id="coefs" class="stack"></div>
+    <h3>Try a case</h3>
+    <div id="chips" class="chips"></div>
+    <h3>Compare graphs</h3>
+    <div class="row"><button id="pin">Pin this graph</button><button id="unpin">Clear pins</button></div>
+    <div id="parBox" class="row"><button id="par" aria-pressed="false"><span>Parallel line</span></button><label class="small" for="parK">shift by</label><input id="parK" type="number" value="4" step="1" style="width:72px"></div>
+    <div id="parNote" class="small"></div>
+  </section>
+
+  <section class="panel stack graphPanel" aria-label="Interactive graph">
+    <div class="row">
+      <button id="tilt3d" aria-pressed="true">3D view</button><button id="flat">Flat 2D</button>
+      <button id="rot" aria-pressed="false" title="When on, dragging rotates. Otherwise dragging pans.">Drag rotates</button>
+      <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit graph</button>
+      <button id="labels" aria-pressed="true">Coordinate labels</button>
+    </div>
+    <canvas id="graph" tabindex="0" aria-label="Cartesian coordinate graph. Arrow keys pan, plus and minus zoom."></canvas>
+    <div class="small"><span class="term">Cartesian Coordinate System</span> · Drag to pan, scroll or pinch to zoom, Shift-drag to rotate. Point at the curve to read a <span class="term">Coordinate Point</span>. <span id="scaleNote"></span></div>
+  </section>
+
+  <section class="panel stack" aria-label="Mathematical explanation">
+    <div class="small">Current equation</div>
+    <div id="current" class="eq"></div>
+    <div id="answer"></div>
+    <div class="row"><button data-tab="steps" aria-pressed="true">Steps</button><button data-tab="table" aria-pressed="false">Table</button><button data-tab="props" aria-pressed="false">Properties</button></div>
+    <div id="tab-steps" class="stack">
+      <div id="methodRow" class="row"><label class="small" for="method">Method</label><select id="method"><option value="factor">Factoring</option><option value="sqrt">Square root method</option><option value="square">Completing the square</option><option value="formula" selected>Quadratic formula</option></select></div>
+      <div class="row"><button id="prev">Previous step</button><button id="next" class="primary">Next step</button><button id="all">Show complete solution</button><button id="restart">Reset steps</button></div>
+      <div id="stepCount" class="small"></div>
+      <ol id="steps" class="steps"></ol>
+    </div>
+    <div id="tab-table" hidden></div>
+    <div id="tab-props" hidden></div>
+  </section>
+</main>
+
+<main id="view-sims" class="two" hidden>
+  <section class="panel stack">
+    <div id="simTabs" class="row"></div>
+    <div id="simStory" class="small"></div>
+    <form id="simForm" class="stack"><label class="small" for="simEq">Scenario equation</label><input id="simEq" class="wide"><div id="simErr" class="err" role="alert"></div><button>Apply equation</button></form>
+    <div id="simCoefs" class="stack"></div>
+    <div class="row"><button id="play" class="primary">Play</button><button id="simReset">Reset</button><button id="toLab">Open in Lab</button></div>
+    <label class="small" for="scrub" id="scrubLabel"></label><input id="scrub" type="range" min="0" max="1000" value="0">
+  </section>
+  <section class="panel stack">
+    <div class="eq" id="simCurrent"></div>
+    <div id="readout" class="readout" aria-live="off"></div>
+    <div class="sim"><canvas id="scene" aria-label="Animated scenario"></canvas><canvas id="simGraph" aria-label="Graph of the scenario"></canvas></div>
+    <div id="simFacts"></div>
+  </section>
+</main>
+
+<main id="view-practice" class="practice" hidden>
+  <section class="panel stack">
+    <div class="row">
+      <label class="small" for="pTopic">Topic</label><select id="pTopic"><option value="mix">Mixed</option><option value="lin">Linear</option><option value="quad">Quadratic</option></select>
+      <label class="small" for="pLevel">Difficulty</label><select id="pLevel"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Advanced</option></select>
+      <button id="pNew">New question</button>
+    </div>
+    <div id="pPrompt"></div>
+    <div id="pEq" class="eq"></div>
+    <form id="pForm" class="stack"><label class="small" for="pAns" id="pFormat"></label><input id="pAns" class="wide" autocomplete="off"><div class="row"><button class="primary" id="pCheck">Check answer</button><button type="button" id="pHint">Hint</button><button type="button" id="pRetry" hidden>Retry</button><button type="button" id="pExplain" hidden>Show explanation</button></div></form>
+    <div id="pHintText" class="small"></div>
+    <div id="pFeedback" role="status"></div>
+    <div id="pSolution"></div>
+    <div class="small" id="pScore"></div>
+  </section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
