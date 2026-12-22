@@ -44,10 +44,10 @@ function parseAnswer(s) {
   s = s.trim().toLowerCase(); if (/^(none|no real (roots|solutions?))$/.test(s)) return [];
   const parts = s.replace(/^\((.*)\)$/, '$1').split(/,|;|\bor\b|\band\b/).map(t => t.replace(/^\s*[a-z]\s*=/, '').trim()).filter(Boolean);
   if (!parts.length) return null;
-  try { return parts.map(t => { const q = M.poly(M.parseExpr(t)); if (q.length > 1) throw 0; return q[0]; }); } catch { return null; }
+  try { return parts.map(t => { const q = M.poly(M.parseExpr(t)); if (q.length > 1) throw 0; return M.toNumber(q[0]); }); } catch { return null; }
 }
 function isRight(given, q) {
-  const near = (a,b) => Math.abs(a-b) < (M.frac(b,100) ? 1e-6 : 0.006);
+  const near = (a,b) => Math.abs(a-b) < (Math.abs(b*100 - Math.round(b*100)) < 1e-9 ? 1e-6 : 0.006);   // short decimals must match
   if (q.ordered) return given.length === q.answer.length && given.every((v,i) => near(v,q.answer[i]));
   const uniq = [...given].sort((a,b) => a-b).filter((v,i,a) => !i || Math.abs(v-a[i-1]) > 1e-6), want = [...q.answer].sort((a,b) => a-b);
   return uniq.length === want.length && uniq.every((v,i) => near(v,want[i]));

@@ -2,7 +2,8 @@
 const M = require('../src/math.js');
 const assert = require('assert');
 let count = 0;
-const check = (name, got, want) => { count++; assert.deepStrictEqual(got, want, `${name}: ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`); };
+const show = v => JSON.stringify(v, (k, x) => typeof x === 'bigint' ? String(x) : x);
+const check = (name, got, want) => { count++; assert.deepStrictEqual(got, want, `${name}: ${show(got)} ≠ ${show(want)}`); };
 const solve = (text, m = 'formula') => M.solve(M.analyse(text), m);
 const exact = (text, m) => (solve(text, m).exact || []).map(r => r.exact);
 const METHODS = ['factor', 'sqrt', 'square', 'formula'];
@@ -40,7 +41,7 @@ for (let i = 0; i < 3000; i++) {
   const a = r() || 1, b = r(), c = r();
   for (const m of METHODS) {
     const res = solve(`${a}x^2 + (${b})x + (${c}) = 0`, m);
-    assert(!/NaN|undefined|Infinity/.test(JSON.stringify(res.steps)), `${a},${b},${c} ${m}`);
+    assert(!/NaN|undefined|Infinity/.test(show(res.steps)), `${a},${b},${c} ${m}`);
     for (const x of res.roots) assert(Math.abs(a*x*x + b*x + c) < 1e-6, `${a},${b},${c}`);
     for (const x of res.exact) assert(Math.abs(value(x.exact) - x.x) < 1e-9, `${a},${b},${c}: ${x.exact} vs ${x.x}`);
   }
@@ -48,4 +49,41 @@ for (let i = 0; i < 3000; i++) {
 }
 /* random linear equations */
 for (let i = 0; i < 1000; i++) { const a = r() || 1, b = r(), c = r(), d = r(); if (a === c) continue; const x = solve(`${a}x + (${b}) = ${c}x + (${d})`).roots[0]; assert(Math.abs(a*x + b - c*x - d) < 1e-6); count++; }
+/* precision regressions: every part of the app must agree on small differences */
+const cases = [
+  ['0.999999', '0.000004', '−0.000001', ['0.999', '1.001'], 'two distinct real roots'],
+  ['1', '0', '0', ['1'], 'one repeated real root'],
+  ['0.99999999', '0.00000004', '−0.00000001', ['0.9999', '1.0001'], 'two distinct real roots']
+];
+for (const [c, D, k, rootsWanted, kind] of cases) {
+  const text = `x² − 2x + ${c} = 0`, e = M.analyse(text), q = M.quad(e.p[2], e.p[1], e.p[0]);
+  check(text + ' header', `${M.show(e.L)} = ${M.show(e.R)}`, text);
+  check(text + ' simplified', M.polyText(e.p), `x² − 2x + ${c}`);
+  check(text + ' coefficient', M.fmt(e.p[0]), c);
+  check(text + ' D', M.fmt(q.D), D);
+  check(text + ' vertex', [M.fmt(q.h), M.fmt(q.k)], ['1', k]);
+  check(text + ' table at vertex', M.working(e.p, 1).at(-1), `y = ${k}`);
+  check(text + ' graph value', Math.abs(M.evalP(e.p, 1) - Number(k.replace('−', '-'))) < 1e-15, true);
+  for (const m of METHODS) {
+    const res = M.solve(e, m), words = res.steps.flatMap(s => [s.title, s.why, ...s.math]).join(' | ');
+    if (res.stuck) continue;
+    check(`${text} roots (${m})`, res.exact.map(r => r.exact), rootsWanted);
+    check(`${text} verification (${m})`, words.includes('✓') && !words.includes('✗'), true);
+    if (m === 'formula') check(text + ' formula steps', words.includes(`D = ${D}  →  ${kind}`), true);
+    if (m === 'square') check(text + ' completed square', words.includes(`(x − 1)² = ${D === '0' ? '0' : k.slice(1)}`), true);
+  }
+}
+/* differences far below 4 decimal places */
+const tiny = M.analyse('x^2 - 2x + 0.99999999999999999999 = 0');
+check('tiny D stays positive', M.fmt(M.quad(tiny.p[2], tiny.p[1], tiny.p[0]).D), '0.00000000000000000004');
+check('tiny D roots', M.solve(tiny).exact.map(r => r.exact), ['0.9999999999', '1.0000000001']);
+check('close irrational roots stay distinct', (() => { const l = solve('x^2 - 2x + 0.9999999999 = 0.00000000001').exact; return M.approxOf(l, l[0]) !== M.approxOf(l, l[1]); })(), true);
+check('decimal arithmetic has no binary noise', M.polyText(M.analyse('y = 0.1x + 0.2x + 0.1 + 0.2').p), '0.3x + 0.3');
+check('thirds cancel exactly', M.analyse('x/3 + x/3 + x/3 = x + 1').degree, 0);
+check('a very small x² term is still quadratic', M.analyse('0.0000000000001x^2 + x = 0').degree, 2);
+
+check('floating-point noise is not displayed', [M.near(1300.0000000000002, 2), M.near(0.9999999999999999, 2), M.near(5e-17, 4)], ['1300', '1', '0']);
+check('real small differences are displayed', [M.near(1.000001), M.near(-0.000001, 2)], ['1.000001', '−0.000001']);
+check('very long decimals stay exact', M.fmt(M.analyse('y = 0.' + '0'.repeat(39) + '1').p[0]), '0.' + '0'.repeat(39) + '1');
+
 console.log(`All ${count} checks passed.`);

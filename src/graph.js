@@ -58,8 +58,8 @@ class Graph {
     const ax = Math.max(v.cx - W/2/this.sx*0.9, Math.min(v.cx + W/2/this.sx*0.9, 0)), ay = Math.max(v.cy - H/2/this.sy*0.88, Math.min(v.cy + H/2/this.sy*0.88, 0));
     const on = (x,y) => { const p = this.P(x,y); return p[0] > 12 && p[0] < W-12 && p[1] > 8 && p[1] < H-8; };
     if (this.labels) {
-      ticks(x0,x1,stx).forEach(x => x && on(x,ay) && this.text(M.dec(x,6), x, ay, mute, 0, 11));
-      ticks(y0,y1,sty).forEach(y => y && on(ax,y) && this.text(M.dec(y,6), ax, y, mute, -6, 0, 'right'));
+      ticks(x0,x1,stx).forEach(x => x && on(x,ay) && this.text(M.near(x,6), x, ay, mute, 0, 11));
+      ticks(y0,y1,sty).forEach(y => y && on(ax,y) && this.text(M.near(y,6), ax, y, mute, -6, 0, 'right'));
       if (on(0,0)) this.text('Origin (0,0)', 0, 0, axis, -6, 22, 'right');
     }
     const [xn, yn] = s.axisNames || ['X-axis', 'Y-axis'];
@@ -96,7 +96,7 @@ class Graph {
         placed.push(q); this.text(p.label || `(${M.fmt(p.x)}, ${M.fmt(p.y)})`, p.x, p.y, css('--ink'), 9, -11, 'left');
       }
     });
-    if (this.hover) { const h = this.hover, q = this.P(h.x,h.y); g.beginPath(); g.arc(q[0],q[1],6,0,7); g.strokeStyle = css('--ink'); g.lineWidth = 2; g.stroke(); this.text(`(${M.dec(h.x,2)}, ${M.dec(h.y,2)})`, h.x, h.y, css('--ink'), 0, -18); }
+    if (this.hover) { const h = this.hover, q = this.P(h.x,h.y); g.beginPath(); g.arc(q[0],q[1],6,0,7); g.strokeStyle = css('--ink'); g.lineWidth = 2; g.stroke(); this.text(`(≈${M.near(h.x,2)}, ${M.near(h.y,2)})`, h.x, h.y, css('--ink'), 0, -18); }
     this.onView?.();
   }
   zoom(k) { const v = this.v; if ((k < 1 && v.hx < 0.05) || (k > 1 && v.hx > 1e5)) return; v.hx *= k; v.hy *= k; this.draw(); }
